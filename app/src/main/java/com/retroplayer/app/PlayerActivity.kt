@@ -108,7 +108,7 @@ class PlayerActivity : Activity() {
                     FileOutputStream(cachedVideo).use { output -> input.copyTo(output) }
                 }
 
-                val coreFile = File(applicationInfo.nativeLibraryDir, "ffmpeg_libretro_android.so")
+                val coreFile = File(applicationInfo.nativeLibraryDir, "libffmpeg_libretro_android.so")
                 if (!coreFile.isFile) {
                     throw IllegalStateException("FFmpeg core library is missing from the installed APK: ${coreFile.absolutePath}")
                 }
