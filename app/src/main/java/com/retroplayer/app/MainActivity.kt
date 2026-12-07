@@ -14,6 +14,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var selectedFile: TextView
     private val openVideoRequest = 1001
+    private var useFfmpegTest = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,8 +40,12 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 28)
         }
         val choose = Button(this).apply {
-            text = "Choose video"; isAllCaps = false
-            setOnClickListener { launchVideoPicker() }
+            text = "Play with Media3"; isAllCaps = false
+            setOnClickListener { launchVideoPicker(false) }
+        }
+        val ffmpegTest = Button(this).apply {
+            text = "Test native FFmpeg (Step 1)"; isAllCaps = false
+            setOnClickListener { launchVideoPicker(true) }
         }
         selectedFile = TextView(this).apply {
             text = "Choose a video stored on your device"
@@ -48,7 +53,7 @@ class MainActivity : Activity() {
             setPadding(0, 24, 0, 0)
         }
         val status = TextView(this).apply {
-            text = "Version 0.2.0 · Media3 playback"
+            text = "0.3.0-alpha2 · Native core initialization test"
             textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER
             setPadding(0, 48, 0, 0)
         }
@@ -60,12 +65,16 @@ class MainActivity : Activity() {
         layout.addView(choose, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        layout.addView(ffmpegTest, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         layout.addView(selectedFile, fullWidth())
         layout.addView(status, fullWidth())
         setContentView(layout)
     }
 
-    private fun launchVideoPicker() {
+    private fun launchVideoPicker(ffmpegTest: Boolean) {
+        useFfmpegTest = ffmpegTest
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "video/*"
@@ -88,6 +97,7 @@ class MainActivity : Activity() {
             selectedFile.text = "Selected: $name"
             startActivity(Intent(this, PlayerActivity::class.java).apply {
                 this.data = uri
+                putExtra(PlayerActivity.EXTRA_FFMPEG_STEP1, useFfmpegTest)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             })
         }
