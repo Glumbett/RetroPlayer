@@ -49,8 +49,8 @@ fi
 
 DEST="$ROOT_DIR/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$DEST"
-install -m 0644 "$CORE_SO" "$DEST/ffmpeg_libretro_android.so"
+install -m 0644 "$CORE_SO" "$DEST/libffmpeg_libretro_android.so"
 
 echo "Built Libretro FFmpeg core:"
-file "$DEST/ffmpeg_libretro_android.so"
-sha256sum "$DEST/ffmpeg_libretro_android.so"
+file "$DEST/libffmpeg_libretro_android.so"
+sha256sum "$DEST/libffmpeg_libretro_android.so"
