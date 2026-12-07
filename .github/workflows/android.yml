@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "feature/**" ]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-debug-apk:
-    name: Build debug APK
+    name: Build debug APK (arm64-v8a)
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -23,10 +23,10 @@ jobs:
           java-version: '17'
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
-        with:
-          packages: ''
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          with:
+            packages: ''
+      - name: Install Android SDK and NDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
