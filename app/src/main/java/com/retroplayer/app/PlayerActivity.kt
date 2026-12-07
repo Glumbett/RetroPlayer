@@ -107,7 +107,7 @@ class PlayerActivity : Activity() {
                 ?.joinToString(separator = "\\n") { "  ${it.name} (${it.length()} bytes)" }
                 ?: "(directory missing or unreadable)"
             val diagnosticHeader = buildString {
-                appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName} (${packageManager.getPackageInfo(packageName, 0).longVersionCode})")
+                appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName} (${packageManager.getPackageInfo(packageName, 0).versionCode})")
                 appendLine("PACKAGE: $packageName")
                 appendLine("NATIVE LIBRARY DIR: $nativeDir")
                 appendLine("EXPECTED CORE: ${expectedCore.absolutePath}")
