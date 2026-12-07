@@ -15,6 +15,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.ZipFile
 
 /** Media3 playback plus an explicit native FFmpeg core-open test mode. */
 class PlayerActivity : Activity() {
@@ -85,7 +86,7 @@ class PlayerActivity : Activity() {
 
     private fun runFfmpegStep1(videoUri: android.net.Uri) {
         val status = TextView(this).apply {
-            text = "NATIVE FFMPEG DIAGNOSTICS\n\nCopying selected video to app cache…"
+            text = "NATIVE FFMPEG TEST\\n\\nExtracting core from APK…"
             textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -101,47 +102,65 @@ class PlayerActivity : Activity() {
 
         Thread {
             val nativeDir = applicationInfo.nativeLibraryDir
-            val expectedCore = File(nativeDir, "libffmpeg_libretro_android.so")
-            val visibleLibraries = File(nativeDir).listFiles()
+            val nativeFiles = File(nativeDir).listFiles()
                 ?.sortedBy { it.name }
                 ?.joinToString(separator = "\\n") { "  ${it.name} (${it.length()} bytes)" }
-                ?: "(directory missing or unreadable)"
-            val diagnosticHeader = buildString {
-                appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName} (${packageManager.getPackageInfo(packageName, 0).versionCode})")
-                appendLine("PACKAGE: $packageName")
-                appendLine("NATIVE LIBRARY DIR: $nativeDir")
-                appendLine("EXPECTED CORE: ${expectedCore.absolutePath}")
-                appendLine("EXPECTED CORE EXISTS: ${expectedCore.isFile}")
-                appendLine("LIBRARIES VISIBLE IN DIRECTORY:")
-                appendLine(visibleLibraries)
-                appendLine("APK SOURCE: ${applicationInfo.sourceDir}")
-                appendLine("SPLIT APKs: ${applicationInfo.splitSourceDirs?.joinToString() ?: "(none)"}")
-            }
+                ?: "(empty or unreadable)"
+            val apkPath = applicationInfo.sourceDir
+            val apkEntryName = "lib/arm64-v8a/libffmpeg_libretro_android.so"
+            val extractedCore = File(codeCacheDir, "libffmpeg_libretro_android.so")
+            var extractionNote = "APK CORE ENTRY: $apkEntryName\\n"
 
             try {
+                // Android may keep native libraries inside base.apk instead of extracting
+                // them into nativeLibraryDir. Copy the exact ABI entry to app-private storage.
+                ZipFile(apkPath).use { apk ->
+                    val entry = apk.getEntry(apkEntryName)
+                        ?: throw IllegalStateException("Core entry is missing from base APK: $apkEntryName")
+                    apk.getInputStream(entry).use { input ->
+                        FileOutputStream(extractedCore).use { output -> input.copyTo(output) }
+                    }
+                }
+                extractedCore.setReadable(true, true)
+                extractionNote += "EXTRACTED CORE: ${extractedCore.absolutePath}\\n"
+                extractionNote += "EXTRACTED SIZE: ${extractedCore.length()} bytes\\n"
+
                 val cachedVideo = File(cacheDir, "retroplayer_ffmpeg_input")
                 contentResolver.openInputStream(videoUri).use { input ->
                     requireNotNull(input) { "Android could not open the selected document." }
                     FileOutputStream(cachedVideo).use { output -> input.copyTo(output) }
                 }
 
-                if (!expectedCore.isFile) {
-                    throw IllegalStateException("FFmpeg core library is not visible in nativeLibraryDir.")
-                }
-
                 val bridge = NativeCoreBridge()
                 nativeBridge = bridge
-                val result = bridge.nativeStart(expectedCore.absolutePath, cachedVideo.absolutePath)
+                val result = bridge.nativeStart(extractedCore.absolutePath, cachedVideo.absolutePath)
                 ffmpegStarted = result != null && result.startsWith("FFmpeg core initialized")
-                runOnUiThread {
-                    status.text = diagnosticHeader + "\\nNATIVE CORE RESULT:\\n" +
-                        (result ?: "Native core returned no status.")
+
+                val report = buildString {
+                    appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName} (${packageManager.getPackageInfo(packageName, 0).versionCode})")
+                    appendLine("PACKAGE: $packageName")
+                    appendLine("APK SOURCE: $apkPath")
+                    appendLine("NATIVE LIBRARY DIR: $nativeDir")
+                    appendLine("NATIVE LIBRARY DIR CONTENTS:")
+                    appendLine(nativeFiles)
+                    appendLine(extractionNote)
+                    appendLine("NATIVE CORE RESULT:")
+                    appendLine(result ?: "Native core returned no status.")
                 }
+                runOnUiThread { status.text = report }
             } catch (error: Exception) {
-                runOnUiThread {
-                    status.text = diagnosticHeader + "\\nTEST ERROR:\\n" +
-                        "${error.message ?: error.javaClass.simpleName}"
+                val report = buildString {
+                    appendLine("NATIVE FFMPEG TEST FAILED")
+                    appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName}")
+                    appendLine("APK SOURCE: $apkPath")
+                    appendLine("NATIVE LIBRARY DIR: $nativeDir")
+                    appendLine("NATIVE LIBRARY DIR CONTENTS:")
+                    appendLine(nativeFiles)
+                    appendLine(extractionNote)
+                    appendLine("ERROR:")
+                    appendLine(error.message ?: error.javaClass.simpleName)
                 }
+                runOnUiThread { status.text = report }
             }
         }.start()
     }
