@@ -87,7 +87,7 @@ class MainActivity : Activity() {
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected video"
             selectedFile.text = "Selected: $name"
             startActivity(Intent(this, PlayerActivity::class.java).apply {
-                data = uri
+                this.data = uri
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             })
         }
