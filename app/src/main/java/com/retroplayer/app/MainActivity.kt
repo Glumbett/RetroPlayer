@@ -10,7 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Initial app shell. The Libretro playback engine is not integrated yet. */
+/** RetroPlayer library entry screen. */
 class MainActivity : Activity() {
     private lateinit var selectedFile: TextView
     private val openVideoRequest = 1001
@@ -34,7 +34,7 @@ class MainActivity : Activity() {
             setTextColor(white); gravity = Gravity.CENTER; letterSpacing = 0.12f
         }
         val subtitle = TextView(this).apply {
-            text = "A standalone video player with RetroArch shader support"
+            text = "Your videos. A better way to watch."
             textSize = 14f; setTextColor(muted); gravity = Gravity.CENTER
             setPadding(0, 12, 0, 28)
         }
@@ -43,12 +43,12 @@ class MainActivity : Activity() {
             setOnClickListener { launchVideoPicker() }
         }
         selectedFile = TextView(this).apply {
-            text = "No video selected"; textSize = 13f
-            setTextColor(muted); gravity = Gravity.CENTER
+            text = "Choose a video stored on your device"
+            textSize = 13f; setTextColor(muted); gravity = Gravity.CENTER
             setPadding(0, 24, 0, 0)
         }
         val status = TextView(this).apply {
-            text = "Development build 0.1.0 · Playback engine not integrated yet"
+            text = "Version 0.2.0 · Media3 playback"
             textSize = 11f; setTextColor(muted); gravity = Gravity.CENTER
             setPadding(0, 48, 0, 0)
         }
@@ -74,15 +74,22 @@ class MainActivity : Activity() {
         startActivityForResult(intent, openVideoRequest)
     }
 
-    @Deprecated("Kept for minimal scaffold; migrate with playback layer.")
+    @Deprecated("Kept for compatibility with the initial app shell.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == openVideoRequest && resultCode == RESULT_OK) {
             val uri: Uri = data?.data ?: return
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) { /* Temporary provider grant only. */ }
-            selectedFile.text = "Selected: ${uri.lastPathSegment ?: uri}"
+            } catch (_: SecurityException) {
+                // Some document providers only grant temporary access.
+            }
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected video"
+            selectedFile.text = "Selected: $name"
+            startActivity(Intent(this, PlayerActivity::class.java).apply {
+                data = uri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            })
         }
     }
 }
