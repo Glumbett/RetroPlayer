@@ -85,22 +85,39 @@ class PlayerActivity : Activity() {
 
     private fun runFfmpegStep1(videoUri: android.net.Uri) {
         val status = TextView(this).apply {
-            text = "NATIVE FFMPEG TEST\n\nCopying selected video to app cache…"
-            textSize = 17f
+            text = "NATIVE FFMPEG DIAGNOSTICS\\n\\nCopying selected video to app cache…"
+            textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
-            gravity = android.view.Gravity.CENTER
-            setPadding(32, 32, 32, 32)
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(24, 24, 24, 24)
             setBackgroundColor(android.graphics.Color.BLACK)
         }
-        setContentView(FrameLayout(this).apply {
+        val scroll = android.widget.ScrollView(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
-            addView(status, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-        })
+            isFillViewport = true
+            addView(status)
+        }
+        setContentView(scroll)
 
         Thread {
+            val nativeDir = applicationInfo.nativeLibraryDir
+            val expectedCore = File(nativeDir, "libffmpeg_libretro_android.so")
+            val visibleLibraries = File(nativeDir).listFiles()
+                ?.sortedBy { it.name }
+                ?.joinToString(separator = "\\n") { "  ${it.name} (${it.length()} bytes)" }
+                ?: "(directory missing or unreadable)"
+            val diagnosticHeader = buildString {
+                appendLine("APP VERSION: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("PACKAGE: $packageName")
+                appendLine("NATIVE LIBRARY DIR: $nativeDir")
+                appendLine("EXPECTED CORE: ${expectedCore.absolutePath}")
+                appendLine("EXPECTED CORE EXISTS: ${expectedCore.isFile}")
+                appendLine("LIBRARIES VISIBLE IN DIRECTORY:")
+                appendLine(visibleLibraries)
+                appendLine("APK SOURCE: ${applicationInfo.sourceDir}")
+                appendLine("SPLIT APKs: ${applicationInfo.splitSourceDirs?.joinToString() ?: "(none)"}")
+            }
+
             try {
                 val cachedVideo = File(cacheDir, "retroplayer_ffmpeg_input")
                 contentResolver.openInputStream(videoUri).use { input ->
@@ -108,21 +125,22 @@ class PlayerActivity : Activity() {
                     FileOutputStream(cachedVideo).use { output -> input.copyTo(output) }
                 }
 
-                val coreFile = File(applicationInfo.nativeLibraryDir, "libffmpeg_libretro_android.so")
-                if (!coreFile.isFile) {
-                    throw IllegalStateException("FFmpeg core library is missing from the installed APK: ${coreFile.absolutePath}")
+                if (!expectedCore.isFile) {
+                    throw IllegalStateException("FFmpeg core library is not visible in nativeLibraryDir.")
                 }
 
                 val bridge = NativeCoreBridge()
                 nativeBridge = bridge
-                val result = bridge.nativeStart(coreFile.absolutePath, cachedVideo.absolutePath)
+                val result = bridge.nativeStart(expectedCore.absolutePath, cachedVideo.absolutePath)
                 ffmpegStarted = result != null && result.startsWith("FFmpeg core initialized")
                 runOnUiThread {
-                    status.text = result ?: "Native FFmpeg core opened the selected video.\n\nStep 1 complete. Video rendering and audio are not implemented yet."
+                    status.text = diagnosticHeader + "\\nNATIVE CORE RESULT:\\n" +
+                        (result ?: "Native core returned no status.")
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    status.text = "NATIVE FFMPEG TEST FAILED\n\n${error.message ?: error.javaClass.simpleName}"
+                    status.text = diagnosticHeader + "\\nTEST ERROR:\\n" +
+                        "${error.message ?: error.javaClass.simpleName}"
                 }
             }
         }.start()
