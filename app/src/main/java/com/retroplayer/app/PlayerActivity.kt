@@ -85,7 +85,7 @@ class PlayerActivity : Activity() {
 
     private fun runFfmpegStep1(videoUri: android.net.Uri) {
         val status = TextView(this).apply {
-            text = "NATIVE FFMPEG DIAGNOSTICS\\n\\nCopying selected video to app cache…"
+            text = "NATIVE FFMPEG DIAGNOSTICS\n\nCopying selected video to app cache…"
             textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -107,7 +107,7 @@ class PlayerActivity : Activity() {
                 ?.joinToString(separator = "\\n") { "  ${it.name} (${it.length()} bytes)" }
                 ?: "(directory missing or unreadable)"
             val diagnosticHeader = buildString {
-                appendLine("APP VERSION: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("APP VERSION: ${packageManager.getPackageInfo(packageName, 0).versionName} (${packageManager.getPackageInfo(packageName, 0).longVersionCode})")
                 appendLine("PACKAGE: $packageName")
                 appendLine("NATIVE LIBRARY DIR: $nativeDir")
                 appendLine("EXPECTED CORE: ${expectedCore.absolutePath}")
